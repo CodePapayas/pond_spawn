@@ -9,7 +9,7 @@
 //!
 //! Two design points carry most of the weight:
 //!
-//! 1. **The signature is the seven mutable traits, not all nine.**
+//! 1. **The signature is the nine mutable traits, not all eleven.**
 //!    `energy_capacity` and `mutation_rate` are locked (D3): never mutated,
 //!    inherited exactly. That makes them perfect founder tags with zero
 //!    selection pressure, so clustering on them yields descent groups rather
@@ -34,7 +34,7 @@ use crate::cluster::ClusterState;
 use crate::genome::{Genome, Traits};
 use crate::naming::{self, Name};
 
-/// Trait indices used for the species signature: the seven mutable traits.
+/// Trait indices used for the species signature: the nine mutable traits.
 /// Skips `energy_capacity` (3) and `mutation_rate` (4) — see module docs.
 pub const SIGNATURE_DIMS: [usize; 9] = [0, 1, 2, 5, 6, 7, 8, 9, 10];
 /// Length of a signature vector.
@@ -143,18 +143,14 @@ pub struct Species {
     /// centroid is a *new* species: convergent evolution is the more
     /// interesting reading, and resurrection would make the timeline lie.
     pub id: u32,
-    /// Nearest kin at promotion — the species this one is read as having split
-    /// from — or `UNASSIGNED` for a lineage that founded in empty trait space.
+    /// Parent species chosen at promotion: the founding candidate's recorded
+    /// natal plurality, if registered; otherwise nearest kin within
+    /// `GENUS_RADIUS`, or `UNASSIGNED` for a root. This same choice determines
+    /// the inherited genus.
     ///
-    /// It is the same nearest-within-`GENUS_RADIUS` neighbour whose genus this
-    /// species inherits, so name and ancestry cannot disagree. Extinct species
-    /// are eligible: a lineage that re-radiates after a bottleneck descends from
-    /// the one that died.
-    ///
-    /// This is an inference, not an observed birth: nothing watches a population
-    /// split, and a species promoting near an unrelated lineage that happens to
-    /// have converged on the same shape will be recorded as its child. Read it
-    /// as "nearest relative at the time it earned a name".
+    /// A species-level relationship, not a complete individual pedigree.
+    /// The nearest-kin fallback is an inference and may connect convergent
+    /// lineages.
     pub parent_id: u32,
     /// Trait signature, tracked slowly toward the member mean.
     pub centroid: [f64; SIG_LEN],
@@ -865,7 +861,7 @@ pub fn min_members(alive: usize) -> usize {
     MIN_MEMBERS_FLOOR.max((alive as f64 * MIN_MEMBERS_FRAC).round() as usize)
 }
 
-/// The seven mutable traits, each rescaled to [0, 1] by its bounds.
+/// The nine mutable traits, each rescaled to [0, 1] by its bounds.
 ///
 /// Normalizing matters: raw euclidean distance lets wide-range traits dominate,
 /// so `reproduction_cost` (0.75–1.50) would otherwise count for several times

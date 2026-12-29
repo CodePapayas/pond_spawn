@@ -16,9 +16,9 @@
 //!    instead of trimming toward a setpoint.
 //! 3. **Recovery is fixed by the pathogen, not by the pond.** Each disease has
 //!    a `duration`; immunity shortens an individual's share of it and blunts
-//!    the drain, and nothing else touches either. There is no acquired
-//!    immunity: surviving is not a permanent ticket, so an outbreak can come
-//!    back through the same animals.
+//!    the drain. Survivors have an immunity-dependent chance of acquiring
+//!    permanent resistance to that pathogen, which is not inherited. Outbreaks
+//!    can recur among susceptible animals.
 //!
 //!    Illness used to be terminal, which sounded like the anti-equilibrium
 //!    choice and was the opposite. Measured over 100k ticks, seed 7 recorded
@@ -33,7 +33,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// A pathogen. Created at a promotion, then never modified.
+/// A pathogen. Created at promotion; its parameters are fixed, while the
+/// cross-species-jump status can change.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Disease {
     /// Monotonic, never reused. 0 means "not infected" in `World::infection`.

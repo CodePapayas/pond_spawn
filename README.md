@@ -18,7 +18,7 @@
 *************************
 
 **The simulation has been refactored from Python to Rust.** The canonical
-engine is now [`pond_core`](pond_core/README.md) — a pure-Rust, deterministic,
+engine is now [`pond_core`](pond_core/README.md) — a pure-Rust, seeded,
 WASM-compilable crate — driven in the browser by the [`pond_web`](pond_web/)
 Canvas2D renderer. The original Python implementation is archived under
 [`legacy_python/`](legacy_python/README.md) for reference and no longer
@@ -30,13 +30,13 @@ and [`pond_core/README.md`](pond_core/README.md) for the engine + renderer spec.
 What the refactor changed at a glance:
 
 - **Engine:** Python + PyTorch → hand-rolled Rust MLP (`7→12→12→12→8`, 512
-  weights), SoA `World`, `ChaCha8Rng` determinism, native + WASM targets.
+  parameters including biases), SoA `World`, seeded `ChaCha8Rng`, native + WASM targets.
 - **Physics:** discrete tile actions (MOVE/TURN/EAT) → continuous-space
-  steering forces (seek/wander/separate) + sigmoid trigger gates
+  steering forces (seek/wander/separate/flee) + sigmoid trigger gates
   (eat/reproduce/sleep). Positions are `f32`, interpolated between 20 Hz ticks.
 - **Renderer (`pond_web`):** trait-driven agent **morphology** (body shape
-  reads genome traits), **Oklch color smoothing** so cluster reassignments fade
-  instead of flashing, stable cluster labels across k-means re-fits, a
+  reads genome traits), **lineage-derived colors** with strategy encoded in glow,
+  stable cluster labels across k-means re-fits, a
   click-to-inspect **neuron panel**, a color/shape **legend**, and a running
   **average-genome** panel. Pond fills the whole window.
 
@@ -50,9 +50,10 @@ What the refactor changed at a glance:
 **Inspect individual agents genetic makeup and neural network**
 Click on any agent and view their genome and neural network to see how an agent makes their decisions in real time.
 
-> **Status: in development.** Run it locally per below. The browser build
-> packages for itch.io with `./scripts/package_itch.sh` — upload steps in
-> [`ITCH_RELEASE.md`](ITCH_RELEASE.md).
+> **Status: in development.** [Run the published browser build on itch.io](https://codepapayas.itch.io/pond-spawn),
+> or build locally from this repository. The browser build packages for itch.io
+> with `./scripts/package_itch.sh`; see [`ITCH_RELEASE.md`](ITCH_RELEASE.md).
+> Desktop mouse/keyboard controls are currently required.
 
 *************************
 
@@ -60,15 +61,17 @@ Click on any agent and view their genome and neural network to see how an agent 
 *************************
 
 - **Evolving neural-network agents** — feedforward brain (`7→12→12→12→8`,
-  512 weights) per agent, weights inherited and mutated on reproduction. No
-  backprop; evolution is the optimizer.
-- **Continuous-space physics** — agents steer via seek/wander/separate forces
+  512 parameters including biases) per agent, inherited and mutated on
+  single-parent reproduction. Eleven physiological traits (nine mutable, two
+  locked) are stored alongside the neural parameters. No backprop; evolution
+  is the optimizer.
+- **Continuous-space physics** — agents steer via seek/wander/separate/flee forces
   and sigmoid trigger gates (eat/reproduce/sleep) instead of discrete grid
   steps; positions are `f32`, interpolated between fixed 20 Hz sim ticks.
 - **Genome-driven morphology** — each agent's body shape, size, and coloring
   is derived directly from its own genome traits, so lineages are visually
-  distinguishable at a glance. Colour reads the lineage's combat strategy on a
-  three-ramp palette: lime is passive, cyan is middling, magenta is aggressive.
+  distinguishable at a glance. Named lineages anchor body shape and hue; an
+  individual's traits vary the shape and its combat strategy affects the glow.
 - **Opens on a living pond** — the page starts a calibrated run on load
   (24×24, 150 agents, wound 4,200 ticks forward so it already has named
   lineages in it) behind a card that explains the controls and offers a custom
@@ -76,26 +79,27 @@ Click on any agent and view their genome and neural network to see how an agent 
   inside 10,000 ticks; the numbers and the measurements behind them are in
   [`RULES.md`](RULES.md#opening-run).
 - **Run setup + live stat graphs** — choose grid size, starting population and
-  seed before a run; a toggleable panel plots population, food, average energy,
-  the lifespan band and per-cause deaths over the last ~6000 steps, sampled
+  seed and ecological rule dials before a run; a toggleable panel plots population,
+  food, average energy, the lifespan band and per-cause deaths over the last ~6000 steps, sampled
   engine-side so nothing is lost to a dropped frame.
 - **God mode** — comet, spreading salt, a sweep that empties the pond,
-  immortality, and **ultra predators**: unkillable apex hunters that cull the
-  pond back inside its capacity band and then swim off. Three shapes — the grey
-  triangles are the ecology's own and summon themselves in packs when the
-  population outgrows the pond's carrying capacity (`1.75 × tiles`, with no
-  absolute ceiling on top of it); the red octagon and the
-  rainbow rectangle are player powers, and the rectangle kills everything its
-  edges touch however armoured. Any summoned hunt can be called off with
-  `dismiss hunters`, and the triangle ecology has its own on/off toggle.
+  immortality and player-summoned hunters. Automatic triangle hunters create
+  ambient and capacity-related predation pressure; they can be disabled
+  independently of player summons. See [the rules](RULES.md#ambient-predation).
 - **Predators that swim** — a hunter's velocity is state, not a per-tick
   recomputation: it commits to one animal, banks onto it at a bounded turn rate,
   eases its speed between hunting, patrolling and leaving, and patrols on a
   smoothed wander when there is nothing left to cull.
-- **Live lineage clustering** — dual k-means (genome traits + brain weights)
-  re-fits every 50 steps; cluster colors smoothly fade between reassignments
-  (Oklch interpolation) instead of flashing, and cluster labels stay stable
-  across re-fits.
+- **Named species and phylogeny** — trait clusters must demonstrate persistence
+  across generations and survive a mutation-rate probation period before earning
+  a name. Birth membership supports lineage budding; extinct species retain
+  permanent records. Press `p` for the live tree and PNG/SVG exports.
+- **Disease ecology** — named pathogens can emerge at species promotion, spread
+  through local contact, cross species, and cause illness or death. Resistance
+  has heritable and non-inherited, acquired components.
+- **Behavioral archetypes** — optional neural-parameter clustering (`b`) runs
+  incrementally when enabled, separately from trait clustering. Its groups are
+  similarities in parameter space, not measured behavioral classifications.
 - **Click-to-inspect agent panel** — click any agent to see its energy, age,
   full trait bars, and a live-activation diagram of its neural network as it
   makes decisions in real time.
@@ -105,8 +109,11 @@ Click on any agent and view their genome and neural network to see how an agent 
 - **Pond interaction** — drag to stir (disturbs food, fertility, and nearby
   agent velocity), double-click to pour in new agents at a point, wheel to zoom
   and right-drag to pan around the pond.
-- **Deterministic engine** — seeded `ChaCha8Rng`, same seed reproduces the
-  same run; compiles to a headless native binary or to WASM for the browser.
+- **Seeded experiments** — the Rust engine uses `ChaCha8Rng` and supports
+  headless native and WASM builds. Match the build, seed, run parameters and
+  interventions when reproducing an experiment. Exact native/WASM parity is
+  currently unresolved; the runner and `m` overlay expose a diagnostic state
+  fingerprint for comparing checkpoints.
 
 ## Running locally
 *************************
@@ -140,7 +147,7 @@ Controls in the browser:
 | `l` | Legend column (species, traits, average genome) |
 | `k` | Controls key, bottom left |
 | `d` | Cluster debug overlay |
-| `m` | Render timings (per-pass milliseconds, frame rate, zoom) |
+| `m` | Render timings (per-pass milliseconds, frame rate, zoom, state fingerprint) |
 | `;` | Sprite drawing: auto / forced on / forced off |
 | `x` | Death epitaphs (also hidden below ×3 zoom, where they cover the pond) |
 | `c` | Clear the interface for an unobstructed pond |

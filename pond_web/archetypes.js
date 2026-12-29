@@ -1,28 +1,28 @@
-// Behavioural archetype view — k-means over the 488 brain weights, made visible.
+// Behavioural archetype view — k-means over the 512 neural parameters, made visible.
 //
-// Genome clusters answer *who is related*. Species answer *which lineages locked
-// in*. Brain clusters answer a third question — **who behaves alike** — and it is
-// the one worth looking at, because nothing forces behaviour to follow ancestry.
-// Two unrelated lineages converging on the same strategy, or one lineage hedging
-// across several, are both invisible without this.
+// Trait clusters answer which genomes have similar physiology. Species record
+// which lineages established. Brain clusters ask which neural parameter vectors
+// are similar, independently of lineage membership. They suggest directions for
+// investigating behavior rather than proving equivalent behavior.
 //
 // Two rules the panel follows:
 //
 //  1. It is an *overlay*, not a change of palette. Default agent colour is
-//     trait-derived through the three ramps (see color.js) and stays that way;
+//     lineage-derived (see color.js) and stays that way;
 //     toggling recolours temporarily and toggling off restores it. Label-keyed
 //     colour was deliberately abandoned once before and this does not undo that.
 //
-//  2. Archetypes are not named. They are unlabelled directions in 488-dimensional
+//  2. Archetypes are not named. They are unlabelled directions in 512-dimensional
 //     weight space; calling one "forager" would assert an interpretation the data
 //     does not carry. Size, colour, and the cross-tab are claims that hold.
 
 /// What the panel is, in one paragraph, for the `i` popover.
 const KEY_TEXT =
     'Every agent has a small neural network. This clusters those networks by ' +
-    'their weights, so each group is a set of agents that would react to the ' +
-    'same situation the same way. It is deliberately unrelated to genes or ' +
-    'family: two unrelated lineages can end up in one group, and one lineage ' +
+    'their parameters, so each group contains similar networks, not necessarily ' +
+    'identical behavior. It is independent of physiological clustering and ' +
+    'lineage membership: unrelated lineages can end up in one group, and one ' +
+    'lineage ' +
     'can spread across several. The groups have no names because they are ' +
     'directions in weight space — calling one "forager" would claim an ' +
     'interpretation the data does not support. While this panel is open the ' +

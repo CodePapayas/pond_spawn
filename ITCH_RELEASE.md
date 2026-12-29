@@ -65,9 +65,11 @@ welcome card over the top. Check the browser console is clean.
 - If it runs badly, press `m` — it overlays per-pass render timings, frame rate,
   zoom and grid size. Those numbers plus the seed say more than "it was slow".
 - God mode is in the top-right panel and includes the hunters.
-- The seed reproduces a run exactly. If something interesting or broken
-  happens, the seed and the run parameters from the `new run` panel are enough
-  for anyone else to see the same thing — ask for those in a bug report.
+- Record the build, grid, starting population, seed, rule dials, predator/disease
+  settings and any interventions when reporting an interesting or broken run.
+  Seeded replay is intended within the same build and configuration; exact
+  native/WASM parity is an open issue. The runner and `m` HUD display a diagnostic
+  state fingerprint so divergences can be compared at the same simulation step.
 
 ## Updating a release
 

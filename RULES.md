@@ -115,6 +115,10 @@ which is what happens when the pond stops paying for plate it does not need.
    pond because it is seeing less of it. Distinct from the separation *force*,
    which keeps its own fixed 1.2-tile reach: touching is not seeing.
 5. `speed_norm` — current speed / max speed, 0–1
+6. `threat_dist_norm` — distance to the nearest visible predator / vision radius
+   (1.0 = no visible threat), delayed by the intelligence-dependent threat lag
+7. `threat_angle_norm` — bearing to that threat relative to motion, in [−1, 1],
+   with the same delay
 
 **Legacy Python:**
 1. Normalized energy (0–1)
@@ -127,7 +131,7 @@ which is what happens when the pond stops paying for plate it does not need.
 
 > **Legacy Python only — none of this table runs in `pond_core`.** The Rust
 > engine's output surface is steering weights plus sigmoid trigger gates; index 7
-> is the sleep gate, not ATTACK, and indices 3 and 6 are dormant. See
+> is the sleep gate, not ATTACK, index 3 is the flee steering weight, and index 6 (attack) is dormant. See
 > [Neural Network](#neural-network-brain) for the live contract. The table is
 > kept because the golden-parity harness still replays it.
 
@@ -184,18 +188,23 @@ reach behaviour through perception inputs and the separation force instead.
   `share = 33.3 / (1 + prior_claims_this_tick)`.
 
 ### Reproduction
+- Asexual, single-parent reproduction: the parent's genome is inherited with
+  mutation; there is no mate search or crossover in the current engine.
+- Minimum energy: 40 units.
 - Minimum age: 100 ticks (no upper age limit — cooldown and cap govern timing)
 - Cost: 50% of energy × `reproduction_cost` trait; paid before outcome is resolved
 - **Max offspring cap**: assigned at birth, random 1–10 per agent; reproduction blocked once reached
 - **Cooldown**: `(death_age - 100) // max_offspring` ticks between births
 - **Birth failure**: 2% chance attempt produces no offspring; on failure, 20% chance it still burns one slot
 - Offspring energy: **40% of the energy cost paid by the parent** (`BIRTH_ENERGY_YIELD`). The other 60% is thermodynamic overhead, lost to the world — reproduction is not an energy-neutral transfer. Without this loss a higher `reproduction_cost` bought a better-provisioned child for free, so selection drove the trait to its 1.50 bound and population growth had no brake but food.
-- Offspring placed on random adjacent tile (wrapping)
+- Offspring placed at a random direction and distance of 0.5–2.0 tiles from the
+  parent (wrapping)
 
 ### Death
 - Energy ≤ 0
 - Reaching assigned death age
-- Killed in combat
+- Killed in combat or eaten
+- Disease-related energy depletion (tracked separately from starvation)
 - **Smitten** — killed by a player god-mode action (comet, salt, sweep). Tallied
   as its own cause so the death graph never attributes an act of god to the
   ecology.
@@ -375,12 +384,13 @@ Two combat paths exist:
   is a **dial**, default **0.80**, range 0–1.06 (`Tunables`), set in run setup.
   `aggression` maxes at 1.05, so a threshold above that switches agent-on-agent
   combat off entirely
-- Attacker must also be **hungry**: energy `< 0.5 × 100 × energy_capacity`
+- Attacker must also be **hungry**: energy `≤ 0.5 × 100 × energy_capacity`
   (`HUNT_HUNGER_FRAC`). Sated agents do not hunt. This is the density-dependent
   brake on predation — without it a predator that clears the local prey simply
   grazes instead, so nothing stops aggression reaching fixation and crashing the
   population.
-- Each eligible attacker picks one random co-tile target per step
+- Each eligible attacker scans the tile's occupants cyclically from its own
+  position and selects the next living eligible target (no additional RNG draw)
 - Outcome is probabilistic, scaling continuously with `attack` vs effective `defense`:
   `p_win = attack / (attack + defense)`
   (previous fixed thresholds — defender wins iff `attack <= defense × 0.33` — were
@@ -431,29 +441,31 @@ passive combat phase above. Kept as the spec for the mechanic if it is revived.
 | attack | 0.5 | 1.25 | ✓ |
 | defense | 0.5 | 1.07 | ✓ |
 | aggression | 0.0 | 1.05 | ✓ |
+| intelligence | 0.5 | 1.05 | ✓ |
+| immunity | 0.0 | 1.0 | ✓ |
 
 `daily_nutrition_minimum` and `clone_energy_threshold` removed (Rust `pond_core`) —
 generated and mutated but never read anywhere, pure mutation drift + wasted RNG
-draws. `intelligence` disabled (Rust `pond_core`) for the same reason but kept as a
-commented-out TODO in `genome.rs` since it's planned to be wired into
-decision-making later.
+draws. `intelligence` is active: higher values reduce the interval between
+neural decisions (1–10 ticks) and threat-sensing lag (0–8 ticks), with an upkeep
+cost of `0.02 × intelligence × metabolism` per tick. `immunity` is active in the
+[disease system](#disease) and carries its own upkeep cost.
 
 ## Neural Network (Brain)
 
 - Architecture: `7 → 12 → 12 → 12 → 8` (4 linear layers, width 12, 8 outputs)
 - Activations: ReLU between each linear layer
-- Weights loaded from genome (512 total; hand-rolled MLP in `pond_core/src/brain.rs`)
+- Parameters loaded from genome (512 including biases; hand-rolled MLP in `pond_core/src/brain.rs`)
 
 **Output selection differs between implementations (refactor change):**
 
 - **Legacy Python:** softmax over the 8 logits, then a multinomial sample picks
   one discrete action (decision D1).
 - **Rust `pond_core` (canonical):** the 8 logits are passed through
-  element-wise **sigmoid** to independent `[0,1]` gates. Outputs 0–2 are
-  continuous steering-force weights (seek / wander / separate), 4/5/7 are
+  element-wise **sigmoid** to independent `[0,1]` gates. Outputs 0–3 are
+  continuous steering-force weights (seek / wander / separate / flee), 4/5/7 are
   discrete triggers that fire when the gate `> 0.5` (eat / reproduce / sleep,
-  mutually exclusive — only the highest fires per tick), and 3/6 (flee /
-  attack) are dormant. No softmax, no multinomial sample. See the input/output
+  mutually exclusive — only the highest fires per tick), and 6 (attack) is dormant. No softmax, no multinomial sample. See the input/output
   contract in [`pond_core/README.md`](pond_core/README.md).
 
 ## Mutation
@@ -491,7 +503,7 @@ clusters split or merge. Labels are always `< k`; lowering `k` mid-run remaps a
 family whose label is now out of range, so it changes colour once. A cluster becomes a named
 species only by passing a test.
 
-**Signature.** Seven mutable traits, each normalized to `[0, 1]` by its bounds.
+**Signature.** Nine mutable traits, each normalized to `[0, 1]` by its bounds.
 `energy_capacity` and `mutation_rate` are excluded: they are locked (D3), never
 mutated and inherited exactly, so clustering on them yields founder-descent
 groups rather than the shapes selection actually built.
@@ -519,7 +531,8 @@ drags the pond's apparent energy down as the pack grows.
 into a species:
 
 1. **Birth.** A child is measured against its parent's species *definition* —
-   `founding_centroid` within `MEMBERSHIP_RADIUS` — once, at birth, after
+   `founding_centroid` within its definition radius (`3 × promotion_spread`,
+   clamped between `MEMBERSHIP_RADIUS_MIN` and `MEMBERSHIP_RADIUS`) — once, at birth, after
    mutation. Inside, it inherits the lineage; outside, it is born unassigned.
 2. **Founding.** At promotion, the unassigned agents inside the new species'
    definition are seated in it. That is the only time an existing agent joins.
@@ -586,16 +599,18 @@ available.
 
 ### Ancestry
 
-Every promoted species records a `parent_id`: the nearest species — live or
-extinct — within `GENUS_RADIUS` of its founding centroid, or **0** if it founded
-with nothing nearby. It is the *same* lookup that lends the genus, so a species
-can never carry one lineage's name and another's ancestry.
+Every promoted species records a `parent_id`. The registry first uses the
+plurality of recorded natal species among its founding candidate's members:
+these are agents born from an existing lineage, including children that
+mutated outside their parent's species definition. Ties resolve to the lower id.
+If that natal id does not identify a registered species, the nearest live or
+extinct species within `GENUS_RADIUS` of the candidate's centroid is the
+fallback. If neither identifies a parent, the new species is a root (id 0).
+The same choice determines the inherited genus.
 
-**This is an inference, not an observed birth.** Nothing in the sim watches a
-population split. A species promoting beside an unrelated lineage that happens to
-have converged on the same shape is recorded as its child, and a lineage whose
-real ancestor drifted out of range before it promoted is recorded as a root. Read
-an edge as "nearest relative at the time it earned a name".
+**Ancestry is not an individual-level genealogy.** Recorded natal descent is
+preferred, but the fallback is an inference and may connect convergent
+lineages. Branches represent the best available species-level relationship.
 
 The phylogeny panel (`P` in the web build) draws these edges as a pine: the trunk
 is time, each bough leaves its parent at its own founding step, bough length is
@@ -727,9 +742,9 @@ and a pond of 400, which is what lets it overshoot and crash instead of trimming
 toward a setpoint.
 
 **Immunity** (trait 10, bounds 0–1, mutable, in the species signature) scales the
-per-contact infection probability by `1 - immunity`. It is resistance to
-*catching* something and nothing else — a fully immune agent that is already
-infected dies of it like anyone else. It costs `IMMUNITY_UPKEEP (0.035) ×
+per-contact infection probability by `1 - immunity`. It also reduces illness
+length and energy drain once infected, and can contribute to acquired resistance
+(see below). It costs `IMMUNITY_UPKEEP (0.035) ×
 immunity × metabolism` per tick, because an immune system a pond has never
 needed should be a liability: without a price the trait goes to fixation and
 stops being a decision, which is what happened to defense for the life of the

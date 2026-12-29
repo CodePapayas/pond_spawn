@@ -16,7 +16,7 @@ pub const INPUT_COUNT: usize = 7;
 pub const OUTPUT_COUNT: usize = 8;
 
 /// Total parameter count: `7→12→12→12→8` with biases, so
-/// `(7×12+12) + (12×12+12) + (12×12+12) + (12×8+8)` = 604.
+/// `(7×12+12) + (12×12+12) + (12×12+12) + (12×8+8)` = 512.
 pub const WEIGHT_COUNT: usize = weight_count();
 
 const fn weight_count() -> usize {

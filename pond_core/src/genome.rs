@@ -28,10 +28,9 @@ pub struct Traits {
     /// `defense` and `aggression` by one would have been a silent misread in
     /// each of them.
     pub intelligence: f64,
-    /// Resistance to catching a disease: scales the per-contact infection
-    /// probability by `1 - immunity`. It does nothing once an agent is already
-    /// infected — there is no recovery in this model, by design, so never
-    /// catching it is the only defence there is.
+    /// Resistance to catching a disease: scales per-contact infection probability
+    /// by `1 - immunity`. Also reduces illness duration and severity and affects
+    /// the chance of acquiring pathogen-specific resistance after recovery.
     ///
     /// Appended for the same reason `intelligence` was: every index after a
     /// trait is mirrored by hand in `wasm.rs`, `species.rs`, the inspector and
@@ -118,7 +117,7 @@ impl Traits {
 pub struct Genome {
     pub id: String,
     pub traits: Traits,
-    /// Flat weight buffer, length WEIGHT_COUNT (488). Layout matches brain.py.
+    /// Flat weight buffer, length WEIGHT_COUNT. Layout matches brain.py.
     pub brain_weights: Vec<f32>,
     /// Heritable effective mutation rate (D4). Separate from locked `traits.mutation_rate`.
     /// Starts at `traits.mutation_rate`; suppressed at reproduction by AgentMemory success count.
