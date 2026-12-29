@@ -63,11 +63,11 @@ const DEATH_STRIDE: usize = 4;
 ///  founder_members, founder_population, founder_generation,
 ///  promotion_streak, promotion_drift, promotion_spread,
 ///  entry_generation_advance, probation_generation_advance, parent,
-///  7 × current centroid, 7 × founding centroid,
-///  7 × founding population centroid].
+///  SIG_LEN × current centroid, SIG_LEN × founding centroid,
+///  SIG_LEN × founding population centroid].
 /// `extinct` is -1 while alive — a Float32Array has no null, and f32 represents
 /// integers exactly far past any step count. `parent` is 0 for a lineage that
-/// founded with no kin nearby; it is the species this one split from, and the
+/// has neither a recorded natal parent nor a nearest-kin fallback; the
 /// phylogeny is drawn from it (see `Species::parent_id`).
 ///
 /// `species.js` mirrors this layout offset for offset. Changing the order here
@@ -315,7 +315,7 @@ impl WasmWorld {
     /// Morphology knobs for species row `index`, so the legend swatch can be
     /// drawn through the same trait→colour path the bodies use.
     ///
-    /// The centroid is a seven-dimensional signature, not a full genome, so the
+    /// The centroid is a nine-dimensional signature, not a full genome, so the
     /// two locked traits are filled with the midpoint of their bounds — they are
     /// excluded from the signature precisely because they carry no selected
     /// information, and they do not vary within a lineage anyway.
@@ -508,12 +508,12 @@ impl WasmWorld {
 
     /// Composite makeup of one genome family (k-means cluster).
     ///
-    /// Layout: [member_count | 9 mean traits | 9 trait spreads (sd)
+    /// Layout: [member_count | 11 mean traits | 11 trait spreads (sd)
     ///          | 4 mean per-layer brain weight magnitudes
-    ///          | 4 per-layer spreads] = 27 floats. Empty if the family has
+    ///          | 4 per-layer spreads] = 31 floats. Empty if the family has
     /// no live members.
     ///
-    /// Brain weights are summarised per layer rather than exposed raw: 488
+    /// Brain weights are summarised per layer rather than exposed raw: 512
     /// numbers say nothing legible, whereas mean |w| per layer shows which
     /// stage of the network a family has invested in, and the spread shows
     /// how genetically converged that family actually is.
@@ -756,13 +756,13 @@ impl WasmWorld {
     pub fn grid_size(&self) -> usize { self.inner.grid_size }
 
     /// Brain/trait snapshot for one agent (inspector panel). Empty vec if the
-    /// id is not alive. Layout: [5 inputs | 12 h0 | 12 h1 | 12 h2 | 8 logits
-    /// | 8 sigmoid gates | energy_norm | age_norm | 9 traits] = 68 floats.
+    /// id is not alive. Layout: [7 inputs | 12 h0 | 12 h1 | 12 h2 | 8 logits
+    /// | 8 sigmoid gates | energy_norm | age_norm | kills | 11 traits] = 73 floats.
     pub fn inspect_agent(&self, id: u32) -> Vec<f32> {
         self.inner.inspect_agent(id).unwrap_or_default()
     }
 
-    /// Population means of the 9 genome traits, in Traits field order.
+    /// Population means of the 11 genome traits, in Traits field order.
     pub fn trait_means(&self) -> Vec<f32> {
         self.inner.trait_means().iter().map(|&v| v as f32).collect()
     }
@@ -781,7 +781,8 @@ impl WasmWorld {
     }
 
     /// Cumulative deaths per cause, indexed by the same codes the death records
-    /// in `get_state()` use: [starvation, old_age, killed_in_combat, eaten_alive].
+    /// in `get_state()` use: [starvation, old_age, killed_in_combat, eaten_alive,
+    /// smitten, disease].
     pub fn death_totals(&self) -> Vec<f32> {
         self.inner.death_counts().iter().map(|&c| c as f32).collect()
     }
@@ -802,9 +803,9 @@ pub fn stats_sample_stride() -> u32 { crate::stats::SAMPLE_STRIDE as u32 }
 #[wasm_bindgen]
 pub fn stats_sample_interval() -> u32 { crate::stats::SAMPLE_INTERVAL }
 
-/// Trait bounds [lo, hi] × 9 in Traits field order (vision, speed, metabolism,
+/// Trait bounds [lo, hi] × 11 in Traits field order (vision, speed, metabolism,
 /// energy_capacity, mutation_rate, reproduction_cost, attack, defense,
-/// aggression). Single source for JS bar normalization — mirrors
+/// aggression, intelligence, immunity). Single source for JS bar normalization — mirrors
 /// genome.rs::Traits::generate ranges.
 #[wasm_bindgen]
 pub fn trait_bounds() -> Vec<f32> {
