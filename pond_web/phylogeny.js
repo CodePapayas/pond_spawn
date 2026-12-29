@@ -6,10 +6,10 @@
 //
 // Why a tree rather than the list we already have: the roster shows *that* a
 // lineage existed; only ancestry shows the thing speciation is for, which is
-// lineages splitting from lineages. `parentId` is nearest kin at promotion (see
-// Species::parent_id), so an edge means "closest relative when it earned a
-// name", not an observed birth. The panel says so out loud, because a tree
-// implies a certainty the inference does not have.
+// lineages splitting from lineages. `parentId` prefers the candidate's recorded
+// natal lineage; nearest kin at promotion is the fallback (see Species::parent_id).
+// An edge summarizes a species-level relationship, not every individual birth.
+// The panel says so explicitly.
 //
 // Two renderers, one layout. `layoutTree` emits primitives in tree space;
 // `drawTree` paints them to a canvas (panel and PNG) and `treeToSvg` serialises
@@ -581,8 +581,9 @@ function renderInto(body, source, colorFor) {
               `bare and dashed means extinct.<br>` +
               `Founding and extinction steps are multiples of 50 — the registry ` +
               `only advances on a cluster run — so the trunk is quantised. ` +
-              `Parentage is nearest kin at promotion, not an observed split: ` +
-              `it is the best available inference, not a genealogy.` +
+              `Parentage favors recorded natal ancestry; nearest kin at promotion ` +
+              `is the fallback. Branches represent species-level relationships, ` +
+              `not individual genealogies.` +
             `</div>`;
         canvas = body.querySelector('canvas');
         body.querySelector('[data-png]').addEventListener('click',
