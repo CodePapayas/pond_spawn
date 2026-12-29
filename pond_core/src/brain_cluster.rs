@@ -1,9 +1,9 @@
-//! Behavioural clustering — k-means over the 488 brain weights.
+//! Behavioural clustering — k-means over the neural parameter vectors.
 //!
 //! Split out of `cluster.rs` because it costs ~99.5% of what the cluster tick
 //! costs and needs a completely different execution model. The genome pass is
 //! nine dimensions and finishes in microseconds, so it runs synchronously on the
-//! tick. This pass is `n × k(24) × 488 dims × iters` and, run the same way, was
+//! tick. This pass is `n × k(24) × WEIGHT_COUNT dims × iters`; historically it was
 //! a 14–164 ms spike every 50 steps — a visible stutter at any population, since
 //! a 60 fps frame budget is 16.7 ms.
 //!
@@ -13,7 +13,7 @@
 //!    run's initialization. The population changes by a few births and deaths
 //!    between runs, not wholesale, so the previous centroids are already close
 //!    to converged. This removes k-means++ from the steady-state path entirely —
-//!    it was 42% of the cost, 24 sequential passes over every 488-dim vector
+//!    it was 42% of the cost, 24 sequential passes over every parameter vector
 //!    purely to choose starting points — and lets the iteration count drop from
 //!    15 to a handful. k-means++ remains the cold-start path and the reseeding
 //!    path for clusters that go empty.
