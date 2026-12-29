@@ -27,7 +27,8 @@ const S_DRIFT = 9;
 const S_SPREAD = 10;
 const S_ENTRY_GENERATIONS = 11;
 const S_PROBATION_GENERATIONS = 12;
-// The species this one split from — nearest kin at promotion, 0 for a root.
+// Parent lineage: recorded natal plurality first, nearest kin at promotion as
+// fallback; 0 for a root.
 // Same lookup that lends the genus, so name and ancestry always agree.
 const S_PARENT = 13;
 const S_CENTROID = 14;
