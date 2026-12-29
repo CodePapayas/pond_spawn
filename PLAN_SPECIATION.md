@@ -1,5 +1,10 @@
 # Plan — Named Species: Locking In Stable Lineages
 
+> Historical design record. Some milestones, parameter counts and mechanics below
+> describe earlier implementations. See [the current engine guide](pond_core/README.md)
+> and [RULES.md](RULES.md) for the shipped behavior.
+
+
 Goal: make speciation legible. Right now a "family" is a k-means label that
 exists because `k = 6` was chosen, not because anything in the population is
 actually distinct. Labels persist across re-runs only by centroid matching
