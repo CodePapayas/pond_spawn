@@ -1,5 +1,10 @@
 # pond_spawn → Rust Refactor
 
+> Historical design record. Some milestones, parameter counts and mechanics below
+> describe earlier implementations. See [the current engine guide](pond_core/README.md)
+> and [RULES.md](RULES.md) for the shipped behavior.
+
+
 **Engine status: complete.** All phases shipped, and the browser GUI with them.
 Speciation and the brain-cluster view have landed too. What is left is a
 speciation **tuning** pass (`PLAN_SPECIATION.md` Step 5, never validated across
